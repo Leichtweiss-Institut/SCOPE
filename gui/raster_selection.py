@@ -6,7 +6,7 @@ from qgis.PyQt.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QListWidget, QListWidgetItem, QMessageBox
 )
-from qgis.core import QgsProject
+from qgis.core import QgsProject, QgsRasterLayer
 
 
 def select_raster_layers():
@@ -20,7 +20,7 @@ def select_raster_layers():
     raster_layers = []
 
     for layer in project.mapLayers().values():
-        if hasattr(layer, 'type') and layer.type() == layer.RasterLayer:
+        if isinstance(layer, QgsRasterLayer):
             raster_layers.append(layer)
 
     if not raster_layers:
@@ -38,9 +38,9 @@ def select_raster_layers():
     list_widget = QListWidget()
     for layer in raster_layers:
         item = QListWidgetItem(layer.name())
-        item.setData(Qt.UserRole, layer)
-        item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-        item.setCheckState(Qt.Unchecked)
+        item.setData(Qt.ItemDataRole.UserRole, layer)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(Qt.CheckState.Unchecked)
         list_widget.addItem(item)
     layout.addWidget(list_widget)
 
@@ -54,11 +54,11 @@ def select_raster_layers():
     ok_btn.clicked.connect(dialog.accept)
     cancel_btn.clicked.connect(dialog.reject)
 
-    if dialog.exec_() == QDialog.Accepted:
+    if dialog.exec() == QDialog.DialogCode.Accepted:
         selected = []
         for i in range(list_widget.count()):
             item = list_widget.item(i)
-            if item.checkState() == Qt.Checked:
-                selected.append(item.data(Qt.UserRole))
+            if item.checkState() == Qt.CheckState.Checked:
+                selected.append(item.data(Qt.ItemDataRole.UserRole))
         return selected
     return []

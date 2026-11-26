@@ -14,7 +14,7 @@ from qgis.PyQt.QtWidgets import (
     QListWidget, QListWidgetItem
 )
 from qgis.utils import iface
-from qgis.core import Qgis, QgsApplication, QgsCoordinateTransform, QgsProject
+from qgis.core import Qgis, QgsApplication, QgsCoordinateTransform, QgsProject, QgsVectorLayer
 from qgis.gui import QgsProjectionSelectionWidget
 
 from ..utils.constants import set_working_crs, get_working_crs
@@ -206,7 +206,7 @@ class ScopeDialog(QDialog):
             icon_label = QLabel()
             font_height = QFontMetrics(title_font).height()
             icon_label.setPixmap(
-                pixmap.scaledToHeight(font_height, Qt.SmoothTransformation)
+                pixmap.scaledToHeight(font_height, Qt.TransformationMode.SmoothTransformation)
             )
             header_layout.addWidget(icon_label)
 
@@ -405,7 +405,7 @@ class ScopeDialog(QDialog):
 
     def open_adaptive_dialog(self):
         """Open the adaptive grid settings dialog and reflect its state."""
-        self.adaptive_dialog.exec_()
+        self.adaptive_dialog.exec()
         self._update_adaptive_button_label()
 
     def _update_adaptive_button_label(self):
@@ -442,9 +442,9 @@ class ScopeDialog(QDialog):
         self.crs_widget = QgsProjectionSelectionWidget()
         # Hide the built-in quick-pick entries that confuse the choice; keep
         # just the project CRS shortcut and an explicitly chosen CRS.
-        self.crs_widget.setOptionVisible(QgsProjectionSelectionWidget.DefaultCrs, False)
-        self.crs_widget.setOptionVisible(QgsProjectionSelectionWidget.LayerCrs, False)
-        self.crs_widget.setOptionVisible(QgsProjectionSelectionWidget.CrsNotSet, False)
+        self.crs_widget.setOptionVisible(QgsProjectionSelectionWidget.CrsOption.DefaultCrs, False)
+        self.crs_widget.setOptionVisible(QgsProjectionSelectionWidget.CrsOption.LayerCrs, False)
+        self.crs_widget.setOptionVisible(QgsProjectionSelectionWidget.CrsOption.CrsNotSet, False)
         project_crs = QgsProject.instance().crs()
         if project_crs.isValid():
             self.crs_widget.setCrs(project_crs)
@@ -539,7 +539,7 @@ class ScopeDialog(QDialog):
             self.log_text.repaint()
             QgsApplication.processEvents()
         if str(message).startswith("WARNING:"):
-            iface.messageBar().pushMessage("SCOPE", str(message)[len("WARNING:"):].strip(), Qgis.Warning, 8)
+            iface.messageBar().pushMessage("SCOPE", str(message)[len("WARNING:"):].strip(), Qgis.MessageLevel.Warning, 8)
 
     def select_bathymetry(self):
         """Select a single raster layer for bathymetry data."""
@@ -567,7 +567,7 @@ class ScopeDialog(QDialog):
         project = QgsProject.instance()
         return [
             layer for layer in project.mapLayers().values()
-            if hasattr(layer, 'type') and layer.type() == layer.VectorLayer
+            if isinstance(layer, QgsVectorLayer)
         ]
 
     def add_custom_grid(self):
@@ -580,7 +580,7 @@ class ScopeDialog(QDialog):
             return
 
         dialog = CustomGridDefinitionDialog(vector_layers, parent=self)
-        if dialog.exec_() == dialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             definition = dialog.get_definition()
             self.custom_grid_definitions.append(definition)
             self._refresh_custom_grid_list()
@@ -604,7 +604,7 @@ class ScopeDialog(QDialog):
         dialog = CustomGridDefinitionDialog(
             vector_layers, definition=self.custom_grid_definitions[index], parent=self
         )
-        if dialog.exec_() == dialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.custom_grid_definitions[index] = dialog.get_definition()
             self._refresh_custom_grid_list()
             self.log(f"Updated custom grid file "
@@ -646,9 +646,9 @@ class ScopeDialog(QDialog):
                 f"({layer_count} layer{'s' if layer_count != 1 else ''}, "
                 f"default {definition.default_value:g})"
             )
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if definition.enabled else Qt.Unchecked)
-            item.setData(Qt.UserRole, definition)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if definition.enabled else Qt.CheckState.Unchecked)
+            item.setData(Qt.ItemDataRole.UserRole, definition)
             self.custom_grid_list.addItem(item)
         if self.custom_grid_list.count() > 0:
             self.custom_grid_list.setCurrentRow(
@@ -658,9 +658,9 @@ class ScopeDialog(QDialog):
 
     def _on_custom_grid_item_changed(self, item):
         """Sync a definition's enabled flag with its item checkbox."""
-        definition = item.data(Qt.UserRole)
+        definition = item.data(Qt.ItemDataRole.UserRole)
         if definition is not None:
-            definition.enabled = item.checkState() == Qt.Checked
+            definition.enabled = item.checkState() == Qt.CheckState.Checked
 
     def _on_layers_removed(self, layer_ids):
         """Drop layers being removed from the project from all definitions."""
@@ -699,7 +699,7 @@ class ScopeDialog(QDialog):
             return
 
         threshold_dialog = ThresholdMaskSelectionDialog(vector_layers, default_real=1.0, default_imag=0.0)
-        if threshold_dialog.exec_() == threshold_dialog.Accepted:
+        if threshold_dialog.exec() == QDialog.DialogCode.Accepted:
             self.selected_threshold_layers = threshold_dialog.get_selected_layers()
             self.threshold_default_value = threshold_dialog.get_default_value()
             if self.selected_threshold_layers:
@@ -761,7 +761,7 @@ class ScopeDialog(QDialog):
         """Re-show the welcome screen and re-enable it for future launches."""
         from .welcome_dialog import WelcomeDialog
         WelcomeDialog.reset_preference()
-        WelcomeDialog(self).exec_()
+        WelcomeDialog(self).exec()
 
     def toggle_move_tool(self):
         """Toggle the move tool on/off via the Move model area button."""
@@ -881,7 +881,7 @@ class ScopeDialog(QDialog):
             return
 
         dialog = SplitAreaDialog(self.split_rows, self.split_cols)
-        if dialog.exec_() == dialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.split_rows, self.split_cols = dialog.get_split_configuration()
             self.create_split_areas()
             self.log(f"Model area split into {self.split_rows}×{self.split_cols} sub-areas.")
@@ -938,7 +938,7 @@ class ScopeDialog(QDialog):
                 QgsVectorLayer, QgsFeature, QgsProject, QgsField,
                 QgsFillSymbol
             )
-            from qgis.PyQt.QtCore import QVariant
+            from qgis.PyQt.QtCore import QMetaType
             from qgis.PyQt.QtGui import QColor
             from ..utils.layer_utils import add_layer_to_group
 
@@ -953,9 +953,9 @@ class ScopeDialog(QDialog):
                 return
 
             split_layer.dataProvider().addAttributes([
-                QgsField("area_name", QVariant.String),
-                QgsField("row", QVariant.Int),
-                QgsField("col", QVariant.Int)
+                QgsField("area_name", QMetaType.Type.QString),
+                QgsField("row", QMetaType.Type.Int),
+                QgsField("col", QMetaType.Type.Int)
             ])
             split_layer.updateFields()
 
@@ -993,7 +993,8 @@ class ScopeDialog(QDialog):
             label_settings.centroidInside = True
 
             text_format = QgsTextFormat()
-            font = QFont("Arial", 12, QFont.Bold)
+            font = QFont("Arial", 12)
+            font.setBold(True)
             text_format.setFont(font)
             text_format.setSize(12)
             text_format.setColor(QColor(0, 0, 0))  # Black text
@@ -1269,9 +1270,9 @@ class ScopeDialog(QDialog):
         )
         answer = QMessageBox.warning(
             self, "Very large run", message,
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
         )
-        if answer != QMessageBox.Yes:
+        if answer != QMessageBox.StandardButton.Yes:
             self.log("Processing cancelled after the size warning.")
             return False
         self.log("Size warning acknowledged, processing continues.")

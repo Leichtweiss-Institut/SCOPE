@@ -1,7 +1,7 @@
 """
 Map tools for SCOPE.
 """
-from qgis.core import Qgis, QgsGeometry, QgsMessageLog, QgsPointXY, QgsWkbTypes
+from qgis.core import Qgis, QgsGeometry, QgsMessageLog, QgsPointXY
 from qgis.gui import QgsMapTool, QgsRubberBand
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor
@@ -67,7 +67,7 @@ def _create_model_area_layers(canvas, geometry, center_point):
 
         canvas.refresh()
     except Exception as e:
-        QgsMessageLog.logMessage(f"Error creating model area layers: {e}", "SCOPE", Qgis.Warning)
+        QgsMessageLog.logMessage(f"Error creating model area layers: {e}", "SCOPE", Qgis.MessageLevel.Warning)
 
 
 class RectTool(QgsMapTool):
@@ -81,12 +81,12 @@ class RectTool(QgsMapTool):
         self.canvas = canvas
         self.parent = parent
 
-        self.rect_rubber_band = QgsRubberBand(canvas, QgsWkbTypes.PolygonGeometry)
+        self.rect_rubber_band = QgsRubberBand(canvas, Qgis.GeometryType.Polygon)
         self.rect_rubber_band.setColor(QColor(255, 0, 0, 200))  # Red border
         self.rect_rubber_band.setFillColor(QColor(255, 0, 0, 30))  # Light red fill
         self.rect_rubber_band.setWidth(2)
 
-        self.cross_rubber_band = QgsRubberBand(canvas, QgsWkbTypes.LineGeometry)
+        self.cross_rubber_band = QgsRubberBand(canvas, Qgis.GeometryType.Line)
         self.cross_rubber_band.setColor(QColor(0, 0, 0, 255))  # Black cross
         self.cross_rubber_band.setWidth(2)
 
@@ -106,7 +106,7 @@ class RectTool(QgsMapTool):
     def activate(self):
         """Activate the tool."""
         super().activate()
-        self.canvas.setCursor(Qt.CrossCursor)
+        self.canvas.setCursor(Qt.CursorShape.CrossCursor)
 
     def deactivate(self):
         """Deactivate the tool."""
@@ -118,8 +118,8 @@ class RectTool(QgsMapTool):
 
     def canvasPressEvent(self, event):
         """Handle mouse press events - create rectangle at click point."""
-        if event.button() == Qt.LeftButton:
-            click_point = self.toMapCoordinates(event.pos())
+        if event.button() == Qt.MouseButton.LeftButton:
+            click_point = event.mapPoint()
             self.create_rectangle_at_point(click_point)
 
     def create_rectangle_at_point(self, click_point):
@@ -166,7 +166,7 @@ class RectTool(QgsMapTool):
         self.cross_rubber_band.addPoint(QgsPointXY(cross_center.x() - cross_size, cross_center.y()))
         self.cross_rubber_band.addPoint(QgsPointXY(cross_center.x() + cross_size, cross_center.y()))
 
-        vertical_cross = QgsRubberBand(self.canvas, QgsWkbTypes.LineGeometry)
+        vertical_cross = QgsRubberBand(self.canvas, Qgis.GeometryType.Line)
         vertical_cross.setColor(QColor(0, 0, 0, 255))
         vertical_cross.setWidth(2)
         vertical_cross.addPoint(QgsPointXY(cross_center.x(), cross_center.y() - cross_size))
@@ -219,7 +219,7 @@ class RectTool(QgsMapTool):
 
     def keyPressEvent(self, event):
         """Handle key press events."""
-        if event.key() == Qt.Key_Escape:
+        if event.key() == Qt.Key.Key_Escape:
             self.reset_rectangle()
 
     def show_xbeach_axes(self, origin_point, width, height, angle):
@@ -228,7 +228,7 @@ class RectTool(QgsMapTool):
             from ..utils.geometry import update_axes_visualization
             update_axes_visualization(origin_point, width, height, angle, is_xbeach_origin=True)
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error showing XBeach axes: {e}", "SCOPE", Qgis.Warning)
+            QgsMessageLog.logMessage(f"Error showing XBeach axes: {e}", "SCOPE", Qgis.MessageLevel.Warning)
 
     def clear_xbeach_axes(self):
         """Clear XBeach axes visualization."""
@@ -236,7 +236,7 @@ class RectTool(QgsMapTool):
             from ..utils.geometry import clear_xbeach_layers
             clear_xbeach_layers()
         except Exception as e:
-            QgsMessageLog.logMessage(f"Error clearing XBeach axes: {e}", "SCOPE", Qgis.Warning)
+            QgsMessageLog.logMessage(f"Error clearing XBeach axes: {e}", "SCOPE", Qgis.MessageLevel.Warning)
 
 
 class MoveModelAreaTool(QgsMapTool):
@@ -256,14 +256,14 @@ class MoveModelAreaTool(QgsMapTool):
         self.current_dx = 0.0
         self.current_dy = 0.0
 
-        self.preview_band = QgsRubberBand(canvas, QgsWkbTypes.PolygonGeometry)
+        self.preview_band = QgsRubberBand(canvas, Qgis.GeometryType.Polygon)
         self.preview_band.setColor(QColor(255, 0, 0, 220))
         self.preview_band.setFillColor(QColor(255, 0, 0, 40))
         self.preview_band.setWidth(2)
 
     def activate(self):
         super().activate()
-        self.canvas.setCursor(Qt.OpenHandCursor)
+        self.canvas.setCursor(Qt.CursorShape.OpenHandCursor)
         self._update_preview(self.base_geometry)
 
     def deactivate(self):
@@ -271,23 +271,23 @@ class MoveModelAreaTool(QgsMapTool):
         super().deactivate()
 
     def canvasPressEvent(self, event):
-        if event.button() != Qt.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
             return
 
-        point = self.toMapCoordinates(event.pos())
+        point = event.mapPoint()
         point_geom = QgsGeometry.fromPointXY(point)
         if self.base_geometry.contains(point_geom):
             self.dragging = True
             self.start_point = point
             self.current_dx = 0.0
             self.current_dy = 0.0
-            self.canvas.setCursor(Qt.ClosedHandCursor)
+            self.canvas.setCursor(Qt.CursorShape.ClosedHandCursor)
 
     def canvasMoveEvent(self, event):
         if not self.dragging or self.start_point is None:
             return
 
-        point = self.toMapCoordinates(event.pos())
+        point = event.mapPoint()
         self.current_dx = point.x() - self.start_point.x()
         self.current_dy = point.y() - self.start_point.y()
 
@@ -296,11 +296,11 @@ class MoveModelAreaTool(QgsMapTool):
         self._update_preview(geom)
 
     def canvasReleaseEvent(self, event):
-        if event.button() != Qt.LeftButton or not self.dragging:
+        if event.button() != Qt.MouseButton.LeftButton or not self.dragging:
             return
 
         self.dragging = False
-        self.canvas.setCursor(Qt.OpenHandCursor)
+        self.canvas.setCursor(Qt.CursorShape.OpenHandCursor)
 
         geom = QgsGeometry(self.base_geometry)
         geom.translate(self.current_dx, self.current_dy)

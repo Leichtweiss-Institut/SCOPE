@@ -10,8 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Oldest and newest Python versions bundled with QGIS 3.40-3.44
-        python-version: ["3.9", "3.12"]
+        # Oldest Python bundled with QGIS 3.40, newest bundled with QGIS 4.x
+        python-version: ["3.9", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

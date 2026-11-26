@@ -64,7 +64,7 @@ class WelcomeDialog(QDialog):
             icon_label = QLabel()
             font_height = QFontMetrics(title_font).height()
             icon_label.setPixmap(
-                pixmap.scaledToHeight(font_height, Qt.SmoothTransformation)
+                pixmap.scaledToHeight(font_height, Qt.TransformationMode.SmoothTransformation)
             )
             header.addWidget(icon_label)
 
@@ -74,12 +74,12 @@ class WelcomeDialog(QDialog):
 
         tagline = QLabel("Spatial Coastal Operations and Processing Engine")
         tagline.setStyleSheet("font-size: 12pt; color: #5a6b7b;")
-        tagline.setAlignment(Qt.AlignHCenter)
+        tagline.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(tagline)
 
         line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
         layout.addWidget(line)
 
         # Description. Uses <br> rather than "\n" because the bold tags make
@@ -105,12 +105,12 @@ class WelcomeDialog(QDialog):
             "<li>Model-area splitting and batch processing of multiple rasters</li>"
             "</ul>"
         )
-        bullets.setTextFormat(Qt.RichText)
+        bullets.setTextFormat(Qt.TextFormat.RichText)
         bullets.setWordWrap(True)
         bullets.setStyleSheet("font-size: 10.5pt;")
         layout.addWidget(bullets)
 
-        layout.addSpacerItem(QSpacerItem(0, 8, QSizePolicy.Minimum, QSizePolicy.Expanding))
+        layout.addSpacerItem(QSpacerItem(0, 8, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding))
 
         footer = QHBoxLayout()
         self.dont_show_checkbox = QCheckBox("Don't show this again")
@@ -140,4 +140,4 @@ def show_welcome_if_needed(parent=None) -> bool:
     if not WelcomeDialog.should_show():
         return True
     dialog = WelcomeDialog(parent)
-    return dialog.exec_() == QDialog.Accepted
+    return dialog.exec() == QDialog.DialogCode.Accepted

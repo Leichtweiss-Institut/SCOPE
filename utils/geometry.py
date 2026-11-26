@@ -3,6 +3,7 @@ Utility functions for SCOPE.
 """
 import math
 from qgis.core import (
+    Qgis,
     QgsCoordinateTransform,
     QgsGeometry,
     QgsPointXY,
@@ -17,7 +18,7 @@ from qgis.core import (
     QgsCategorizedSymbolRenderer,
     QgsRendererCategory
 )
-from qgis.PyQt.QtCore import QVariant
+from qgis.PyQt.QtCore import QMetaType
 from qgis.PyQt.QtGui import QColor
 
 from .constants import get_working_crs, AXIS_LAYER_NAME, ORIGIN_POINT_LAYER_NAME
@@ -57,8 +58,8 @@ def axis_layer():
         return lst[0]
     vl = QgsVectorLayer(f"LineString?crs={get_working_crs().authid()}", AXIS_LAYER_NAME, "memory")
     vl.dataProvider().addAttributes([
-        QgsField("id", QVariant.Int),
-        QgsField("axis_type", QVariant.String)
+        QgsField("id", QMetaType.Type.Int),
+        QgsField("axis_type", QMetaType.Type.QString)
     ])
     vl.updateFields()
     add_layer_to_group(vl)
@@ -150,7 +151,7 @@ def _enable_axis_labels(layer):
     )
     settings.isExpression = True
     # Place the label along the axis line.
-    settings.placement = QgsPalLayerSettings.Line
+    settings.placement = Qgis.LabelPlacement.Line
 
     text_format = QgsTextFormat()
     text_format.setSize(9)
@@ -158,7 +159,7 @@ def _enable_axis_labels(layer):
     # White rounded text box behind the label so it reads on any basemap.
     background = QgsTextBackgroundSettings()
     background.setEnabled(True)
-    background.setType(QgsTextBackgroundSettings.ShapeRectangle)
+    background.setType(QgsTextBackgroundSettings.ShapeType.ShapeRectangle)
     background.setFillColor(QColor(255, 255, 255, 220))
     background.setStrokeColor(QColor(80, 80, 80))
     background.setStrokeWidth(0.2)
@@ -220,8 +221,8 @@ def origin_point_layer():
         return lst[0]
     vl = QgsVectorLayer(f"Point?crs={get_working_crs().authid()}", ORIGIN_POINT_LAYER_NAME, "memory")
     vl.dataProvider().addAttributes([
-        QgsField("id", QVariant.Int),
-        QgsField("type", QVariant.String)
+        QgsField("id", QMetaType.Type.Int),
+        QgsField("type", QMetaType.Type.QString)
     ])
     vl.updateFields()
     add_layer_to_group(vl)
