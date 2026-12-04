@@ -39,8 +39,15 @@ You draw and rotate a model domain on the QGIS map, and SCOPE writes:
 
 ## Installation
 
-**From a ZIP file.** Build `SCOPE.zip` from the QGIS Python console
-(*Plugins → Python Console*), using the full path to `build_plugin.py`:
+**From a ZIP file (recommended).** Download `SCOPE.zip` from the assets of the
+[latest release](https://github.com/Leichtweiss-Institut/SCOPE/releases/latest).
+Do not use the *Source code* archives listed there, as their folder name
+contains the version number and QGIS cannot load it (see *From source* below).
+In QGIS choose *Plugins → Manage and Install Plugins → Install from ZIP* and
+select `SCOPE.zip`.
+
+To build `SCOPE.zip` yourself, run `build_plugin.py` from the QGIS Python
+console (*Plugins → Python Console*) with its full path:
 
 ```python
 # Linux / macOS
@@ -56,8 +63,12 @@ Alternatively, run `python build_plugin.py` in a terminal (on Windows, the
 Install from ZIP* and select `SCOPE.zip`.
 
 **From source.** Copy or link the repository folder into your QGIS plugin
-folder and enable SCOPE in *Plugins → Manage and Install Plugins*. The folder
-name does not matter, so a GitHub download named `SCOPE-main` works as is:
+folder and enable SCOPE in *Plugins → Manage and Install Plugins*. QGIS imports
+the plugin under its folder name, so the name must not contain dots. A download
+of the main branch named `SCOPE-main` works as is, but rename a release download
+such as `SCOPE-1.0.0` to `SCOPE`. Otherwise QGIS reports
+`ModuleNotFoundError: No module named 'SCOPE-1'`. The plugin folders are
+listed below.
 
 - Linux: `~/.local/share/QGIS/QGIS3/profiles/default/python/plugins/`
 - macOS: `~/Library/Application Support/QGIS/QGIS3/profiles/default/python/plugins/`
