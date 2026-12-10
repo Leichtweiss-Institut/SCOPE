@@ -36,6 +36,13 @@ to the working CRS.
 SCOPE writes `x.grd`, `y.grd`, `z.grd`, `veg.grd` (and `threshold_mask.grd`)
 together with a run log of all settings.
 
+To reproduce the example in the SCOPE paper exactly, use the domain from
+[examples/uniform.json](../examples/uniform.json): centre (473185.74,
+6019280.23) in EPSG:25832, width 1000 m, height 400 m, rotation 357°, anchor
+**Center**. The adaptive grid uses Min Δx 2 m, Max Δx 20 m, threshold 2.3 m and
+Δy 5 m. The same runs can be started without the GUI, see
+[Running without the GUI](../README.md#running-without-the-gui).
+
 ## Sources and licences
 
 **Elevation:** clipped from the TrilaWatt annual topography 2022 for the German

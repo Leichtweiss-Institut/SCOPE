@@ -129,6 +129,37 @@ settings.
    **Split model area**, and select the preview panes to open.
 7. Click **Process selected area** and choose where to save the output.
 
+## Running without the GUI
+
+The processing backend uses `qgis.core` but none of the plugin dialogs. The
+script [examples/run_example.py](examples/run_example.py) runs it from a JSON
+configuration file, without opening QGIS. Use the Python interpreter that comes
+with QGIS (on Windows, the OSGeo4W Shell):
+
+```bash
+python3 examples/run_example.py examples/uniform.json --out output/uniform
+python3 examples/run_example.py examples/adaptive.json --out output/adaptive
+```
+
+The two configurations reproduce the example in Section 3 of the SCOPE paper on
+the sample data, a uniform 5 m grid and a threshold-driven adaptive grid
+(2 to 20 m cross-shore, threshold 2.3 m), each with a vegetation grid from four
+polygon layers. Each run writes `x.grd`, `y.grd`, `z.grd`, `veg.grd`, the
+clipped XYZ file and `processing.log` to the output folder.
+
+To use your own data, copy one of the files and change the entries. Paths are
+relative to the configuration file.
+
+| Entry | Meaning |
+| --- | --- |
+| `raster` | Bathymetry raster (any format GDAL reads) |
+| `crs` | Working CRS, e.g. `EPSG:25832` |
+| `domain` | Centre (x, y) in the working CRS, width and height in metres, rotation in degrees counter-clockwise |
+| `grid` | `"type": "uniform"` with `dx` and `dy`, or `"type": "adaptive"` with `min_cell`, `max_cell`, `z_threshold` and `dy` |
+| `coordinates` | `local` or `world` |
+| `block_average` | `true` to average the raster in coarse cells |
+| `parameter_grids` | Output file, background value, decimals and the polygon layers with their values |
+
 ## Outputs
 
 | File | Content |
@@ -202,7 +233,8 @@ SCOPE/
 │       ├── threshold.py     Adaptive cross-shore layouts and threshold crossing
 │       └── preview.py       Matplotlib preview panes
 ├── utils/                   Working CRS, geometry helpers, layer tree grouping
-├── tests/                   Unit tests (run without QGIS)
+├── tests/                   Unit tests (run without QGIS), QGIS tests in tests/with_qgis/
+├── examples/                Script and configurations for runs without the GUI
 ├── sample_data/             Example raster and polygon layers for trying SCOPE
 ├── docs/                    Additional documentation
 └── LICENSE                  GNU GPL v2
@@ -233,7 +265,9 @@ GitHub Actions runs the tests on Python 3.9 and 3.12 for every push and pull
 request.
 
 Tests that need QGIS are in `tests/with_qgis/`: containment with many
-overlapping polygons and the raster step end to end. They are skipped where
+overlapping polygons, the raster step end to end, and a regression test that
+runs both example configurations and compares all grid files with stored
+reference grids. They are skipped where
 QGIS is not installed. Run them with the Python interpreter that QGIS uses, for
 example on Linux:
 

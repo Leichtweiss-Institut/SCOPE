@@ -1,0 +1,31 @@
+{
+  "description": "Uniform 5 m grid of the example in Section 3 of the SCOPE paper.",
+  "raster": "../sample_data/2022_sampleData.tiff",
+  "crs": "EPSG:25832",
+  "domain": {
+    "centre": [473185.74, 6019280.23],
+    "width": 1000.0,
+    "height": 400.0,
+    "rotation": 357.0
+  },
+  "grid": {
+    "type": "uniform",
+    "dx": 5.0,
+    "dy": 5.0
+  },
+  "coordinates": "local",
+  "block_average": false,
+  "parameter_grids": [
+    {
+      "file": "veg.grd",
+      "default": 0.0,
+      "decimals": 3,
+      "layers": [
+        {"path": "../sample_data/veg_0.3.gpkg", "value": 0.3},
+        {"path": "../sample_data/veg_0.5.gpkg", "value": 0.5},
+        {"path": "../sample_data/veg_0.7.gpkg", "value": 0.7},
+        {"path": "../sample_data/veg_1.0.gpkg", "value": 1.0}
+      ]
+    }
+  ]
+}
