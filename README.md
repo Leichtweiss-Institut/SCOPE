@@ -213,6 +213,9 @@ scripts in a QGIS Python environment.
 
 See [docs/CUSTOM_GRID_ALGORITHM.md](docs/CUSTOM_GRID_ALGORITHM.md) for how
 custom grid files are computed.
+See [docs/BED_LEVEL_INTERPOLATION.md](docs/BED_LEVEL_INTERPOLATION.md) for the
+node coordinates and the interpolation of the bed level, including block
+averaging.
 
 ## Running tests
 
