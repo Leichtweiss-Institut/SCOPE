@@ -82,6 +82,7 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
         log_func("=" * 60)
         log_func(f"SCOPE run started {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         log_func(f"Raster: {raster_name}")
+        log_func(f"Raster CRS: {raster_crs.authid()} ({raster_crs.description()})")
         log_func(f"Working CRS: {get_working_crs().authid()}")
         log_func(
             f"Domain: width={w:.3f} m, height={h:.3f} m, "
