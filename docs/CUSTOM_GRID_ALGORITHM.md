@@ -60,17 +60,13 @@ Layers removed from the QGIS project after being selected are skipped.
 
 ### 3. Containment test per node
 
-The retained geometries of a layer go into a `QgsSpatialIndex` (R-tree), and
-their bounding boxes are cached (`_LayerIndex`). The index is built once per
+The retained geometries of a layer go into a `QgsSpatialIndex` (R-tree)
+(`_LayerIndex`). The index is built once per
 layer and reused for every block. For every node of a block
 (`_LayerIndex.assign`):
 
 ```python
-for geom_id in spatial_index.nearestNeighbor(node_point, 10):
-    bounds = geom_bounds[geom_id]
-    if bounds.xMinimum() <= x <= bounds.xMaximum() and \
-       bounds.yMinimum() <= y <= bounds.yMaximum():
-        candidate_ids.append(geom_id)
+candidate_ids = spatial_index.intersects(QgsRectangle(x, y, x, y))
 
 for geom_id in candidate_ids:
     if geom_dict[geom_id].contains(node_point):
@@ -116,9 +112,13 @@ about an hour (see the README).
 
 ## Notes
 
-- `nearestNeighbor(node_point, 10)` returns the ten nearest features. A
-  polygon that contains the node has distance zero and is always among them,
-  unless more than ten polygons overlap at that node.
+- The index query returns every feature whose bounding box contains the node,
+  however many polygons overlap there, so a containing polygon cannot be
+  missed. Up to version 1.0.0 SCOPE queried the ten nearest features instead.
+  That gave the same result, because the R-tree returns all features tied at
+  the k-th distance and every containing polygon is at distance zero, but it
+  did not make this guarantee obvious. `tests/with_qgis/test_containment.py`
+  checks it with more than ten overlapping polygons.
 - The same code path is used for every grid size and every definition.
 - The AeoLiS threshold mask (`threshold_mask.grd`) uses this routine as well,
   with complex values written as `(real+imagj)` at full precision.

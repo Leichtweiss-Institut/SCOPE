@@ -387,7 +387,7 @@ class _Progress:
 
 
 class _LayerIndex:
-    """Spatial index of one layer's geometries, with cached bounding boxes."""
+    """Spatial index of one layer's geometries."""
 
     def __init__(self, name, value, geometries, log_func):
         self.name = name
@@ -399,15 +399,13 @@ class _LayerIndex:
         log_func(f"            Building spatial index for {len(geometries):,} features...")
         self.spatial_index = QgsSpatialIndex()
         self.geom_dict = {}
-        self.geom_bounds = {}
         for i, geom in enumerate(geometries):
             feat = QgsFeature()
             feat.setGeometry(geom)
             feat.setId(i)
             self.spatial_index.addFeature(feat)
             self.geom_dict[i] = geom
-            self.geom_bounds[i] = geom.boundingBox()  # Cache bounding boxes once.
-        log_func("            Spatial index created with cached bounds")
+        log_func("            Spatial index created")
 
     def assign(self, XA, YA, block, progress, areas=None, covered=None):
         """
@@ -431,15 +429,12 @@ class _LayerIndex:
                 y_node = float(YA[i, j])
                 node_point = QgsPointXY(x_node, y_node)
 
-                # Bounding-box pre-filter on the nearest candidate features.
-                candidate_ids = []
-                for geom_id in self.spatial_index.nearestNeighbor(node_point, 10):
-                    bounds = self.geom_bounds[geom_id]
-                    if (bounds.xMinimum() <= x_node <= bounds.xMaximum() and
-                            bounds.yMinimum() <= y_node <= bounds.yMaximum()):
-                        candidate_ids.append(geom_id)
+                # Every feature whose bounding box contains the node, however
+                # many overlap there.
+                candidate_ids = self.spatial_index.intersects(
+                    QgsRectangle(x_node, y_node, x_node, y_node))
 
-                # Exact point-in-polygon only for candidates that pass the bbox test.
+                # Exact point-in-polygon only for these candidates.
                 for geom_id in candidate_ids:
                     if self.geom_dict[geom_id].contains(node_point):
                         block[i, j] = self.value

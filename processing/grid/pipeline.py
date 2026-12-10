@@ -19,6 +19,7 @@ from .stream import (
     PreviewSampler,
     rows_per_block,
     sample_spacing,
+    valid_samples,
     write_bed_rows,
     write_coordinate_rows,
 )
@@ -91,9 +92,8 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
     except Exception as e:
         log_func(f"Cannot read XYZ ({e})")
         return
-    if xyz.ndim == 1:
-        xyz = xyz.reshape(1, 3)
-    xyz = xyz[xyz[:, 2] != NODATA_VAL]  # drop NoData rows
+    xyz, n_dropped = valid_samples(xyz, NODATA_VAL)
+    log_func(f"Raster samples: {len(xyz):,} valid, {n_dropped:,} NoData removed.")
     if xyz.size == 0:
         log_func("All XYZ rows are NoData – grid skipped!")
         return

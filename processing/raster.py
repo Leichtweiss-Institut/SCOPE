@@ -185,6 +185,7 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
         cutlineDSName=shp_path,
         cropToCutline=True,
         dstNodata=NODATA_VAL,
+        outputType=gdal.GDT_Float32,  # holds NODATA_VAL whatever the source type
         callback=progress.gdal_callback,
     )
 
@@ -196,6 +197,7 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
         dstSRS=get_working_crs().authid(),
         resampleAlg="near",
         dstNodata=NODATA_VAL,
+        outputType=gdal.GDT_Float32,
         callback=progress.gdal_callback,
     )
 

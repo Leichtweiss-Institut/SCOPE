@@ -232,6 +232,15 @@ pytest
 GitHub Actions runs the tests on Python 3.9 and 3.12 for every push and pull
 request.
 
+Tests that need QGIS are in `tests/with_qgis/`: containment with many
+overlapping polygons and the raster step end to end. They are skipped where
+QGIS is not installed. Run them with the Python interpreter that QGIS uses, for
+example on Linux:
+
+```bash
+python3 -m pytest tests/with_qgis
+```
+
 ## Troubleshooting
 
 - **No layers in the selection dialogs:** load the raster and polygon layers

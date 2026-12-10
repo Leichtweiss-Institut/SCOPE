@@ -45,5 +45,8 @@ def get_working_crs():
 AXIS_LAYER_NAME = "XBeach axes"
 ORIGIN_POINT_LAYER_NAME = "XBeach origin"
 
-# No data value for raster operations
-NODATA_VAL = 0.0  # Value used during warp/translate and filtered in XYZ
+# No data value for raster operations, written during warp/translate and
+# filtered from the XYZ samples. It must lie far outside any real elevation:
+# up to version 1.0.0 it was 0.0, and GDAL shifted real values that collide
+# with the NoData value, so 0 m became -1 in integer rasters.
+NODATA_VAL = -99999.0

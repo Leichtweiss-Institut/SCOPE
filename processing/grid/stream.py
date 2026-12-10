@@ -242,6 +242,22 @@ def sample_spacing(pts_xy):
     return float(np.median(steps)) if steps.size else None
 
 
+def valid_samples(xyz, nodata):
+    """
+    Drop XYZ rows whose elevation is the NoData value or not finite.
+
+    Args:
+        xyz: (N, 3) array of x, y, z
+        nodata: NoData value written by GDAL
+
+    Returns:
+        tuple: (retained rows, number of rows dropped)
+    """
+    xyz = np.atleast_2d(np.asarray(xyz, dtype=float))
+    keep = np.isfinite(xyz[:, 2]) & (xyz[:, 2] != nodata)
+    return xyz[keep], int(np.count_nonzero(~keep))
+
+
 def write_coordinate_rows(fh, block):
     """Append rows of x.grd or y.grd; same format as the full-grid np.savetxt."""
     np.savetxt(fh, block, fmt="%.6f", delimiter=" ")
