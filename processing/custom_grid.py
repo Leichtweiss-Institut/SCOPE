@@ -249,6 +249,7 @@ def _create_one_grid(grid, grid_bounds, origin_x, origin_y,
     progress.start(f"Writing {out_name}", node_progress.total)
     sampler = PreviewSampler(grid.shape) if preview_func is not None else None
     covered_area = 0.0
+    covered_nodes = 0
     with open(out_file, 'w') as f:
         for row_start, _, _, XA, YA in grid.blocks():
             block = np.full(XA.shape, defn.default_value, dtype=dtype)
@@ -258,6 +259,7 @@ def _create_one_grid(grid, grid_bounds, origin_x, origin_y,
             for layer in layers:
                 layer.assign(XA, YA, block, node_progress, areas, covered)
             covered_area += float(areas[covered].sum())
+            covered_nodes += int(np.count_nonzero(covered))
             for row in block:
                 f.write(_format_row(row, defn.decimals, is_complex) + "\n")
             if sampler is not None:
@@ -271,11 +273,11 @@ def _create_one_grid(grid, grid_bounds, origin_x, origin_y,
     _log_area_comparison(grid, layers, covered_area, log_func)
 
     total_time = time.time() - start_time
-    total_nodes_updated = sum(layer.nodes_updated for layer in layers)
 
     log_func("\nPROCESSING COMPLETE:")
-    log_func(f"   Total nodes updated: {total_nodes_updated:,}/{total_nodes:,} "
-             f"({(total_nodes_updated/total_nodes)*100:.2f}%)")
+    # Nodes inside several layers count once here, but once per layer above.
+    log_func(f"   Nodes covered by any layer: {covered_nodes:,}/{total_nodes:,} "
+             f"({(covered_nodes/total_nodes)*100:.2f}%)")
     log_func(f"   Processing time: {total_time:.2f}s")
     log_func(f"   Average speed: {total_nodes/total_time:,.0f} nodes/second")
     log_func(f"   File written: {os.path.getsize(out_file) / (1024 * 1024):.1f} MB")
