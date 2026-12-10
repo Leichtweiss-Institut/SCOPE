@@ -13,9 +13,11 @@ from .gridmath import rot_point, to_local_frame, uniform_axes
 from .preview import plot_custom_grid_preview, plot_grid_preview
 from .stream import (
     BlockAverager,
+    FillReport,
     GridBounds,
     GridInterpolator,
     NodeGrid,
+    max_adjacent_ratio,
     PreviewSampler,
     rows_per_block,
     sample_spacing,
@@ -189,7 +191,19 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
         grid_x, grid_y = uniform_axes(w, h, dx, dy)
         nx = len(grid_x)
         ny = len(grid_y)
-        log_func(f"Creating uniform grid with {nx}x{ny} cells.")
+        log_func(f"Creating uniform grid with {nx}x{ny} nodes.")
+
+    # The node layout can extend beyond the drawn domain: uniform grids round
+    # the node count up (Eq. 1), adaptive grids avoid a small closure cell.
+    w_out = float(grid_x[-1] - grid_x[0])
+    h_out = float(grid_y[-1] - grid_y[0])
+    log_func(f"Exported domain: {w_out:.3f} m x {h_out:.3f} m (drawn: {w:.3f} m x {h:.3f} m).")
+    if w_out - w > 1e-6 or h_out - h > 1e-6:
+        log_func(
+            f"NOTE: The grid extends {w_out - w:.3f} m cross-shore and {h_out - h:.3f} m longshore "
+            f"beyond the drawn domain, on the sides opposite the origin, so that the "
+            f"spacing fits. Domain width and height that are multiples of the spacing avoid this."
+        )
 
     origin = (origin_x, origin_y) if coord_system == "local" else None
     grid = NodeGrid(grid_x, grid_y, actual_ll_x, actual_ll_y, ang_deg,
@@ -233,6 +247,10 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
         log_func(
             f"Grid spacing summary: Δx min/max = {dx_min:.3f}/{dx_max:.3f} m, Δy min/max = {dy_min:.3f}/{dy_max:.3f} m"
         )
+        log_func(
+            f"Largest size ratio of adjacent cells: cross-shore {max_adjacent_ratio(grid.x_axis):.3f}, "
+            f"longshore {max_adjacent_ratio(grid.y_axis):.3f}"
+        )
     except Exception as e:
         log_func(f"Could not compute spacing summary: {e}")
 
@@ -240,6 +258,7 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
     show_custom_preview = show_custom_grid_preview and bool(custom_grid_definitions)
     sampler = PreviewSampler(grid.shape) if show_grid_preview or show_custom_preview else None
     bounds = GridBounds()
+    fill_report = FillReport(grid.shape)
     n_blocks = math.ceil(ny / rows_per_block(nx))
     n_filled = 0
 
@@ -251,11 +270,14 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
         for row_start, XG, YG, XA, YA in grid.blocks():
             ZA, filled = interp(XG, YG)
             n_filled += filled
+            filled_mask = interp.last_filled
             if averager is not None:
                 means = averager(row_start, len(XA))
                 has_mean = ~np.isnan(means)
                 ZA[has_mean] = means[has_mean]
                 n_averaged += int(np.count_nonzero(has_mean))
+                filled_mask = filled_mask & ~has_mean
+            fill_report.add(row_start, filled_mask)
             write_coordinate_rows(fx, XA)
             write_coordinate_rows(fy, YA)
             write_bed_rows(fz, ZA)
@@ -266,8 +288,23 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
             if n_blocks > 1:
                 log_func(f"Grid rows written: {row_start + len(XA):,}/{ny:,}")
 
-    if n_filled:
-        log_func(f"Filled {n_filled} NaN values with nearest neighbor.")
+    if fill_report.total:
+        log_func(
+            f"Extrapolated {fill_report.total:,} node(s) outside the raster data by nearest neighbour "
+            f"(up to {interp.max_fill_distance:.1f} m from the nearest sample): "
+            f"{fill_report.offshore} on the offshore boundary (x = 0), {fill_report.landward} on the "
+            f"landward boundary, {fill_report.lateral} on the lateral boundaries."
+        )
+        if fill_report.offshore:
+            log_func(
+                f"WARNING: {fill_report.offshore} of {ny} offshore boundary nodes have extrapolated bed "
+                f"levels. In XBeach the offshore boundary depth drives the wave forcing. Extend the raster "
+                f"or move the domain so that the offshore boundary lies inside the data."
+            )
+        elif fill_report.total:
+            log_func("WARNING: Some nodes lie outside the raster data. Check the extrapolated areas.")
+    else:
+        log_func("All nodes lie inside the raster data, no extrapolation.")
     if averager is not None:
         log_func(f"Block averaging: {n_averaged:,} of {nx * ny:,} nodes "
                  f"({n_averaged / (nx * ny) * 100:.1f}%) took the cell mean, "

@@ -115,6 +115,10 @@ class GridInterpolator:
         self.pts_xy = pts_xy
         self.pts_z = pts_z
         self._nearest = None
+        # Nodes filled by nearest neighbour in the last call, and the largest
+        # distance from such a node to its sample over all calls.
+        self.last_filled = None
+        self.max_fill_distance = 0.0
         try:
             from scipy.interpolate import LinearNDInterpolator
         except ImportError:
@@ -134,6 +138,7 @@ class GridInterpolator:
         """
         xi = np.column_stack([XG.ravel(), YG.ravel()])
         if not self.uses_scipy:
+            self.last_filled = np.zeros(XG.shape, dtype=bool)
             return self._brute_force_nearest(xi).reshape(XG.shape), 0
 
         values = self._linear(xi)
@@ -143,7 +148,11 @@ class GridInterpolator:
             if self._nearest is None:
                 from scipy.interpolate import NearestNDInterpolator
                 self._nearest = NearestNDInterpolator(self.pts_xy, self.pts_z)
-            values[nan_mask] = self._nearest(xi[nan_mask])
+            # Same lookup as NearestNDInterpolator.__call__, keeping the distance.
+            dist, idx = self._nearest.tree.query(xi[nan_mask])
+            values[nan_mask] = self._nearest.values[idx]
+            self.max_fill_distance = max(self.max_fill_distance, float(np.max(dist)))
+        self.last_filled = nan_mask.reshape(XG.shape)
         return values.reshape(XG.shape), n_filled
 
     def _brute_force_nearest(self, xi):
@@ -152,6 +161,42 @@ class GridInterpolator:
             dists = np.hypot(self.pts_xy[:, 0] - gx, self.pts_xy[:, 1] - gy)
             out[k] = self.pts_z[np.argmin(dists)]
         return out
+
+
+class FillReport:
+    """
+    Where the nearest-neighbour fill happened, collected block by block.
+
+    Column 0 is the offshore boundary (x = 0 in the model frame), the last
+    column the landward boundary, and the first and last rows the lateral
+    boundaries.
+    """
+
+    def __init__(self, shape):
+        self.ny, self.nx = shape
+        self.total = self.offshore = self.landward = self.lateral = 0
+
+    def add(self, row_start, filled):
+        """Count the filled nodes of a block whose first row is ``row_start``."""
+        filled = np.asarray(filled, dtype=bool)
+        self.total += int(filled.sum())
+        self.offshore += int(filled[:, 0].sum())
+        self.landward += int(filled[:, -1].sum())
+        for local, row in ((0, 0), (len(filled) - 1, self.ny - 1)):
+            if row_start + local == row:
+                self.lateral += int(filled[local].sum())
+
+
+def max_adjacent_ratio(axis):
+    """
+    Largest size ratio of two neighbouring cells along an axis, at least 1.
+    Returns 1.0 when the axis has fewer than three nodes.
+    """
+    d = np.diff(np.asarray(axis, dtype=float))
+    if d.size < 2:
+        return 1.0
+    r = d[1:] / d[:-1]
+    return float(np.max(np.maximum(r, 1.0 / r)))
 
 
 def control_cell_edges(axis):
