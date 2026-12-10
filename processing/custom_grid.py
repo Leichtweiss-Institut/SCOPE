@@ -248,12 +248,16 @@ def _create_one_grid(grid, grid_bounds, origin_x, origin_y,
     node_progress = _Progress(total_nodes * len(layers), start_time, log_func, progress)
     progress.start(f"Writing {out_name}", node_progress.total)
     sampler = PreviewSampler(grid.shape) if preview_func is not None else None
+    covered_area = 0.0
     with open(out_file, 'w') as f:
         for row_start, _, _, XA, YA in grid.blocks():
             block = np.full(XA.shape, defn.default_value, dtype=dtype)
+            areas = grid.cell_areas(row_start, len(XA))
+            covered = np.zeros(XA.shape, dtype=bool)
             # Later layers overwrite earlier ones, as when processing layer by layer.
             for layer in layers:
-                layer.assign(XA, YA, block, node_progress)
+                layer.assign(XA, YA, block, node_progress, areas, covered)
+            covered_area += float(areas[covered].sum())
             for row in block:
                 f.write(_format_row(row, defn.decimals, is_complex) + "\n")
             if sampler is not None:
@@ -263,6 +267,8 @@ def _create_one_grid(grid, grid_bounds, origin_x, origin_y,
         coverage_percent = (layer.nodes_updated / total_nodes) * 100
         log_func(f"   [{i:2d}/{len(layers)}] '{layer.name}': updated {layer.nodes_updated:,} nodes "
                  f"({coverage_percent:.2f}% coverage) in {layer.seconds:.2f}s")
+
+    _log_area_comparison(grid, layers, covered_area, log_func)
 
     total_time = time.time() - start_time
     total_nodes_updated = sum(layer.nodes_updated for layer in layers)
@@ -387,6 +393,7 @@ class _LayerIndex:
         self.name = name
         self.value = value
         self.nodes_updated = 0
+        self.area_assigned = 0.0
         self.seconds = 0.0
 
         log_func(f"            Building spatial index for {len(geometries):,} features...")
@@ -402,8 +409,13 @@ class _LayerIndex:
             self.geom_bounds[i] = geom.boundingBox()  # Cache bounding boxes once.
         log_func("            Spatial index created with cached bounds")
 
-    def assign(self, XA, YA, block, progress):
-        """Set ``value`` on every node of the block that lies inside one of the geometries."""
+    def assign(self, XA, YA, block, progress, areas=None, covered=None):
+        """
+        Set ``value`` on every node of the block that lies inside one of the geometries.
+
+        When given, ``areas`` holds the node cell areas, which are summed into
+        ``area_assigned``, and ``covered`` is set True at the assigned nodes.
+        """
         start = time.time()
         rows, nx = block.shape
         batch_size = progress.batch_size
@@ -432,11 +444,50 @@ class _LayerIndex:
                     if self.geom_dict[geom_id].contains(node_point):
                         block[i, j] = self.value
                         self.nodes_updated += 1
+                        if areas is not None:
+                            self.area_assigned += float(areas[i, j])
+                        if covered is not None:
+                            covered[i, j] = True
                         break  # Found a containing polygon; move on.
 
             progress.advance(batch_end - batch_start)
 
         self.seconds += time.time() - start
+
+
+def area_deviation(represented, true_area):
+    """Relative deviation of the node-represented area from the polygon area, in percent."""
+    if true_area <= 0:
+        return None
+    return (represented - true_area) / true_area * 100
+
+
+def _log_area_comparison(grid, layers, covered_area, log_func, warn_percent=10.0):
+    """
+    Log the polygon area inside the domain next to the area the nodes represent.
+
+    A node stands for its control cell, so the area assigned to a layer is the
+    sum of the cell areas of its nodes. The difference to the true polygon
+    area shows how much the node-based assignment depends on the resolution.
+    """
+    domain = QgsGeometry.fromPolygonXY([[QgsPointXY(x, y) for x, y in grid.outline()]])
+    log_func("\nAREA REPRESENTATION (polygon area in domain vs. sum of node cell areas):")
+
+    def report(label, true_area, represented):
+        dev = area_deviation(represented, true_area)
+        dev_text = "n/a" if dev is None else f"{dev:+.1f}%"
+        log_func(f"   {label}: {true_area:,.1f} m² polygons, {represented:,.1f} m² nodes ({dev_text})")
+        if dev is not None and abs(dev) > warn_percent:
+            log_func(f"   WARNING: {label} differs by more than {warn_percent:.0f}% from the polygon "
+                     f"area. Consider a finer grid where these polygons lie.")
+
+    unions = []
+    for layer in layers:
+        union = QgsGeometry.unaryUnion(list(layer.geom_dict.values())).intersection(domain)
+        unions.append(union)
+        report(f"'{layer.name}'", union.area(), layer.area_assigned)
+    if len(layers) > 1:
+        report("All layers", QgsGeometry.unaryUnion(unions).area(), covered_area)
 
 
 def _format_row(row, decimals, is_complex):

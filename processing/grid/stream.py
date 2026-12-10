@@ -67,6 +67,26 @@ class NodeGrid:
                 XA, YA = XG - self.origin[0], YG - self.origin[1]
             yield row_start, XG, YG, XA, YA
 
+    def cell_areas(self, row_start, n_rows):
+        """Control-cell areas of rows ``row_start`` to ``row_start + n_rows``, clipped to the domain."""
+        wx = control_cell_widths(self.x_axis)
+        wy = control_cell_widths(self.y_axis)[row_start:row_start + n_rows]
+        return wy[:, None] * wx[None, :]
+
+    def outline(self):
+        """
+        Output coordinates of the four corner nodes, counter-clockwise from
+        the lower-left node, in the frame the grid files are written in.
+        """
+        xs = self.x_axis[[0, -1, -1, 0]]
+        ys = self.y_axis[[0, 0, -1, -1]]
+        X, Y = node_rows(xs, ys, self.ll_x, self.ll_y, self.ang_deg, self.ox, self.oy)
+        # node_rows builds a 4×4 mesh; the corners lie on its diagonal.
+        X, Y = np.diag(X), np.diag(Y)
+        if self.origin is not None:
+            X, Y = X - self.origin[0], Y - self.origin[1]
+        return list(zip(X.tolist(), Y.tolist()))
+
     def spacing_summary(self):
         """
         Return (dx_min, dx_max, dy_min, dy_max) of the node spacing.
@@ -132,6 +152,94 @@ class GridInterpolator:
             dists = np.hypot(self.pts_xy[:, 0] - gx, self.pts_xy[:, 1] - gy)
             out[k] = self.pts_z[np.argmin(dists)]
         return out
+
+
+def control_cell_edges(axis):
+    """
+    Edges of the control cells around the nodes of one grid axis.
+
+    Each node owns the interval halfway to its neighbours. The first and last
+    nodes own half a cell on either side, so their cells extend half a
+    spacing beyond the domain.
+    """
+    a = np.asarray(axis, dtype=float)
+    if a.size < 2:
+        raise ValueError("axis needs at least two nodes")
+    mid = 0.5 * (a[1:] + a[:-1])
+    return np.concatenate(([a[0] - 0.5 * (a[1] - a[0])], mid,
+                           [a[-1] + 0.5 * (a[-1] - a[-2])]))
+
+
+def control_cell_widths(axis):
+    """
+    Widths of the node control cells clipped to the domain [axis[0], axis[-1]].
+
+    The widths add up to the domain length, so the cell areas of all nodes
+    add up to the domain area.
+    """
+    edges = control_cell_edges(axis)
+    edges[0], edges[-1] = axis[0], axis[-1]
+    return np.diff(edges)
+
+
+class BlockAverager:
+    """
+    Mean of the raster samples inside each node's control cell.
+
+    Point interpolation reads the raster only next to each node, so a cell
+    much coarser than the raster can miss or hit a narrow feature by chance
+    (aliasing). Block averaging gives each node the mean of every sample in
+    its control cell instead. Nodes with fewer than ``min_samples`` samples,
+    i.e. cells not clearly coarser than the raster, return NaN so that the
+    caller keeps the interpolated value.
+
+    Args:
+        x_axis, y_axis: Local node positions along x and y
+        local_x, local_y: Sample positions in the same unrotated local frame
+        z: Sample values
+        min_samples: Fewest samples a cell needs to be averaged
+    """
+
+    def __init__(self, x_axis, y_axis, local_x, local_y, z, min_samples=4):
+        self.nx, self.ny = len(x_axis), len(y_axis)
+        self.min_samples = min_samples
+        ix = np.searchsorted(control_cell_edges(x_axis), local_x, side="right") - 1
+        iy = np.searchsorted(control_cell_edges(y_axis), local_y, side="right") - 1
+        inside = (ix >= 0) & (ix < self.nx) & (iy >= 0) & (iy < self.ny)
+        order = np.argsort(iy[inside], kind="stable")
+        self._iy = iy[inside][order]
+        self._ix = ix[inside][order]
+        self._z = np.asarray(z, dtype=float)[inside][order]
+
+    def __call__(self, row_start, n_rows):
+        """
+        Return the cell means of rows ``row_start`` to ``row_start + n_rows``.
+
+        Returns:
+            np.ndarray: (n_rows, nx) means, NaN where a cell has too few samples
+        """
+        lo, hi = np.searchsorted(self._iy, [row_start, row_start + n_rows])
+        flat = (self._iy[lo:hi] - row_start) * self.nx + self._ix[lo:hi]
+        size = n_rows * self.nx
+        counts = np.bincount(flat, minlength=size)
+        sums = np.bincount(flat, weights=self._z[lo:hi], minlength=size)
+        means = np.full(size, np.nan)
+        ok = counts >= self.min_samples
+        means[ok] = sums[ok] / counts[ok]
+        return means.reshape(n_rows, self.nx)
+
+
+def sample_spacing(pts_xy):
+    """
+    Typical spacing of gridded samples, from the smallest step between
+    distinct x positions. Returns None when it cannot be determined.
+    """
+    ux = np.unique(np.asarray(pts_xy)[:, 0])
+    if ux.size < 2:
+        return None
+    steps = np.diff(ux)
+    steps = steps[steps > 1e-9]
+    return float(np.median(steps)) if steps.size else None
 
 
 def write_coordinate_rows(fh, block):

@@ -359,6 +359,14 @@ class ScopeDialog(QDialog):
         self.adaptive_btn.clicked.connect(self.open_adaptive_dialog)
         grid_layout.addRow("", self.adaptive_btn)
 
+        self.block_average_cb = QCheckBox("Block-average bed level in coarse cells")
+        self.block_average_cb.setToolTip(
+            "Give each node the mean of all raster samples in its cell instead of\n"
+            "interpolating at the node. Avoids aliasing where cells are much coarser\n"
+            "than the raster. Cells with fewer than four samples are interpolated."
+        )
+        grid_layout.addRow("", self.block_average_cb)
+
         parent_layout.addWidget(grid_group)
 
     def _create_preview_group(self, parent_layout):
@@ -1405,6 +1413,7 @@ class ScopeDialog(QDialog):
             xyz_path=xyz_path,
             log_path=log_path,
             progress=self.progress_reporter,
+            block_average=self.block_average_cb.isChecked(),
         )
 
     def on_anchor_point_changed(self, text):

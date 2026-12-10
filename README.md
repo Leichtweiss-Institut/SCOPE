@@ -21,6 +21,11 @@ You draw and rotate a model domain on the QGIS map, and SCOPE writes:
   rotation, and dragging to reposition
 - Uniform grids, or adaptive cross-shore refinement driven by a bed level
   threshold (fine landward, coarse offshore)
+- Optional block averaging of the bed level, so that cells much coarser than
+  the raster take the mean of all raster samples they contain instead of a
+  point value (avoids aliasing)
+- A run log entry comparing each polygon layer's area in the domain with the
+  area its grid nodes represent, to show how the result depends on resolution
 - Output in local model coordinates or in world coordinates of a selectable
   working CRS (the project CRS by default)
 - Any number of custom grid files, with presets for vegetation density,

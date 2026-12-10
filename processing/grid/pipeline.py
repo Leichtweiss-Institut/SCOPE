@@ -12,11 +12,13 @@ from ..custom_grid import create_threshold_mask_grid
 from .gridmath import rot_point, to_local_frame, uniform_axes
 from .preview import plot_custom_grid_preview, plot_grid_preview
 from .stream import (
+    BlockAverager,
     GridBounds,
     GridInterpolator,
     NodeGrid,
     PreviewSampler,
     rows_per_block,
+    sample_spacing,
     write_bed_rows,
     write_coordinate_rows,
 )
@@ -37,7 +39,7 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
                      adaptive_z_threshold=None, adaptive_transition_factor=None,
                      show_grid_spacing_preview=False, show_bed_2d_preview=False,
                      show_bed_3d_preview=False, show_custom_grid_preview=False,
-                     raster_name=None, progress=None):
+                     raster_name=None, progress=None, block_average=False):
     """
     Build a grid over the model area and write all enabled output files.
 
@@ -71,6 +73,9 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
         show_*_preview: Open the corresponding matplotlib preview pane
         raster_name: Raster name shown in preview titles
         progress: Progress reporter (see processing.progress), or None
+        block_average: Give each node the mean of the raster samples in its
+            control cell where the cell holds at least four samples, instead
+            of the linearly interpolated value
     """
     log_func("Creating SCOPE grids...")
     progress = progress or NullProgress()
@@ -190,6 +195,27 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
     grid = NodeGrid(grid_x, grid_y, actual_ll_x, actual_ll_y, ang_deg,
                     rot_center_x, rot_center_y, origin=origin)
 
+    spacing = sample_spacing(pts_xy)
+    averager = None
+    if spacing is not None:
+        coarsest = max(float(np.max(np.diff(grid.x_axis))), float(np.max(np.diff(grid.y_axis))))
+        ratio = coarsest / spacing
+        log_func(f"Raster sample spacing: {spacing:.3f} m. Largest cell is {ratio:.1f} times as large.")
+        if ratio >= 2.0 and not block_average:
+            log_func(
+                "WARNING: Cells are much coarser than the raster. Point interpolation can miss "
+                "or exaggerate narrow features (aliasing). Consider enabling block averaging."
+            )
+    if block_average:
+        local_x, local_y = to_local_frame(
+            pts_xy[:, 0], pts_xy[:, 1], ang_deg,
+            rot_center_x, rot_center_y, actual_ll_x, actual_ll_y,
+        )
+        averager = BlockAverager(grid.x_axis, grid.y_axis, local_x, local_y, pts_z)
+        log_func(f"Block averaging on: nodes take the mean of the raster samples in their "
+                 f"control cell where it holds at least {averager.min_samples}.")
+    n_averaged = 0
+
     progress.start("Triangulating samples")
     interp = GridInterpolator(pts_xy, pts_z)
     if interp.uses_scipy:
@@ -225,6 +251,11 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
         for row_start, XG, YG, XA, YA in grid.blocks():
             ZA, filled = interp(XG, YG)
             n_filled += filled
+            if averager is not None:
+                means = averager(row_start, len(XA))
+                has_mean = ~np.isnan(means)
+                ZA[has_mean] = means[has_mean]
+                n_averaged += int(np.count_nonzero(has_mean))
             write_coordinate_rows(fx, XA)
             write_coordinate_rows(fy, YA)
             write_bed_rows(fz, ZA)
@@ -237,6 +268,10 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
 
     if n_filled:
         log_func(f"Filled {n_filled} NaN values with nearest neighbor.")
+    if averager is not None:
+        log_func(f"Block averaging: {n_averaged:,} of {nx * ny:,} nodes "
+                 f"({n_averaged / (nx * ny) * 100:.1f}%) took the cell mean, "
+                 f"the others kept the interpolated value.")
     log_func(f"{x_name}, {y_name}, {z_name} written.")
 
     if sampler is not None:

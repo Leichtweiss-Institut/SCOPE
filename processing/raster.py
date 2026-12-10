@@ -23,7 +23,7 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
                            adaptive_z_threshold=None, adaptive_transition_factor=None,
                            show_grid_spacing_preview=False, show_bed_2d_preview=False,
                            show_bed_3d_preview=False, show_custom_grid_preview=False,
-                           xyz_path=None, log_path=None, progress=None):
+                           xyz_path=None, log_path=None, progress=None, block_average=False):
     """
     Clip a raster to the model area, export it as XYZ and build the grids from it.
 
@@ -55,6 +55,8 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
         xyz_path: Where to write the clipped XYZ; grids go to the same folder
         log_path: Run log file to append to, or None for no file log
         progress: Progress reporter (see processing.progress), or None
+        block_average: Average the raster samples in each node's control cell
+            instead of interpolating them at the node
     """
     base_log_func = log_func
     progress = progress or NullProgress()
@@ -93,6 +95,7 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
             )
         else:
             log_func(f"Uniform grid spacing: dx={dx} m, dy={dy} m")
+        log_func(f"Bed level sampling: {'block average' if block_average else 'linear interpolation'}")
         if custom_grid_definitions:
             names = [d.sanitized_filename() for d in custom_grid_definitions if d.enabled]
             log_func(f"Custom grid files: {', '.join(names) if names else 'none enabled'}")
@@ -217,7 +220,8 @@ def clip_translate_grid_gui(raster, rect_geom, ll, centre, w, h, ang_deg, dx, dy
                            show_bed_3d_preview=show_bed_3d_preview,
                            show_custom_grid_preview=show_custom_grid_preview,
                            raster_name=raster_name,
-                           progress=progress)
+                           progress=progress,
+                           block_average=block_average)
     else:
         log_func(f"Translate finished but XYZ missing for {raster_name}!")
 
