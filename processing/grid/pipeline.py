@@ -239,8 +239,13 @@ def create_grids_gui(ll, centre, w, h, ang_deg, dx, dy, xyz_file: Path, out_dir:
 
     if coord_system == "local":
         log_func("Converted coordinates to local system using lower-left as origin.")
+        log_func(f"Local origin in world coordinates ({get_working_crs().authid()}): "
+                 f"x={origin_x:.3f}, y={origin_y:.3f}. The grid keeps its rotation of "
+                 f"{ang_deg % 360:.3f} deg, so in XBeach use alfa=0 with xori={origin_x:.3f}, "
+                 f"yori={origin_y:.3f} to place it in world coordinates.")
     else:
-        log_func(f"Using world coordinates ({get_working_crs().authid()}).")
+        log_func(f"Using world coordinates ({get_working_crs().authid()}). "
+                 f"The grid keeps its rotation of {ang_deg % 360:.3f} deg, so in XBeach use alfa=0, xori=0, yori=0.")
 
     try:
         dx_min, dx_max, dy_min, dy_max = grid.spacing_summary()

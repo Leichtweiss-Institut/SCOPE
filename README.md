@@ -171,7 +171,16 @@ relative to the configuration file.
 | `*_clipped.xyz` | Raster samples used for interpolation |
 | `processing.log` | Run settings and statistics (`batch_processing.log` and `split_processing.log` for batch and split runs) |
 
-All grids have the same node shape as `x.grd`. Batch runs write one subfolder
+All grids have the same node shape as `x.grd`.
+
+The node coordinates keep the rotation of the domain (counter-clockwise in
+degrees, as in XBeach). Local coordinates only shift the grid so that the first
+node lies at (0, 0). In XBeach, set `alfa = 0`, and for local coordinates set
+`xori` and `yori` to the local origin in world coordinates, which the run log
+reports. The complex values of `threshold_mask.grd` follow the AeoLiS mask
+convention for the input `threshold_mask`. AeoLiS multiplies the shear velocity
+threshold by the real part and adds the imaginary part, so `1+0j` leaves it
+unchanged. Batch runs write one subfolder
 per raster. Split runs write one subfolder per sub-area, named
 `{raster}_area_row{r}_col{c}`, and prefix the file names with it.
 
