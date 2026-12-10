@@ -50,8 +50,8 @@ class CustomGridDefinitionDialog(QDialog):
         layout.addWidget(title)
 
         instructions = QLabel(
-            "Define a grid file built from polygon layers: cells covered by a "
-            "layer get that layer's value, all other cells get the default value. "
+            "Define a grid file built from polygon layers: grid nodes inside a "
+            "layer get that layer's value, all other nodes get the default value. "
             "Later layers override earlier ones where they overlap."
         )
         instructions.setWordWrap(True)
@@ -81,7 +81,7 @@ class CustomGridDefinitionDialog(QDialog):
         self.default_spin.setRange(*VALUE_RANGE)
         self.default_spin.setDecimals(3)
         self.default_spin.setValue(0.0)
-        self.default_spin.setToolTip("Value for cells not covered by any selected layer")
+        self.default_spin.setToolTip("Value for nodes outside all selected layers")
         settings_layout.addRow("Default value:", self.default_spin)
 
         self.decimals_spin = QSpinBox()
@@ -124,7 +124,7 @@ class CustomGridDefinitionDialog(QDialog):
             value_spin.setRange(*VALUE_RANGE)
             value_spin.setDecimals(3)
             value_spin.setValue(0.0)
-            value_spin.setToolTip("Value assigned to cells covered by this layer")
+            value_spin.setToolTip("Value assigned to nodes inside this layer")
 
             layer_widget.addWidget(checkbox, 3)
             layer_widget.addWidget(value_spin, 1)
