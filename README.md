@@ -71,7 +71,7 @@ Install from ZIP* and select `SCOPE.zip`.
 folder and enable SCOPE in *Plugins → Manage and Install Plugins*. QGIS imports
 the plugin under its folder name, so the name must not contain dots. A download
 of the main branch named `SCOPE-main` works as is, but rename a release download
-such as `SCOPE-1.0.0` to `SCOPE`. Otherwise QGIS reports
+such as `SCOPE-1.1.0` to `SCOPE`. Otherwise QGIS reports
 `ModuleNotFoundError: No module named 'SCOPE-1'`. The plugin folders are
 listed below.
 
@@ -305,14 +305,16 @@ Questions and bug reports: felix.ritter@tu-braunschweig.de
 
 If you use SCOPE in your research, please cite the accompanying article
 (reference to follow) and the version of the software you used. Each release is
-archived on Zenodo with its own DOI. For version 1.0.0:
+archived on Zenodo with its own DOI, which the Zenodo record lists under
+*Versions*:
 
 > Ritter, F., Schweiger, C., Lojek, O., Goseberg, N. (2026). SCOPE: Spatial
-> Coastal Operations and Processing Engine (v1.0.0) [Software]. Zenodo.
-> <https://doi.org/10.5281/zenodo.23495240>
+> Coastal Operations and Processing Engine (version) [Software]. Zenodo.
 
 The DOI [10.5281/zenodo.23495239](https://doi.org/10.5281/zenodo.23495239)
-always resolves to the latest version.
+always resolves to the latest version, and
+[10.5281/zenodo.23495240](https://doi.org/10.5281/zenodo.23495240) to
+version 1.0.0.
 
 ## License
 
